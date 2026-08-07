@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NudgeMe Alert</title>
+  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #0F172A;
+      font-family: 'Outfit', sans-serif;
+    }
+    .alert-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 14px;
+      box-sizing: border-box;
+    }
+    .alert-card {
+      background-color: #1E293B;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      box-sizing: border-box;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    .alert-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .alert-emoji {
+      font-size: 26px;
+      width: 44px;
+      height: 44px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .alert-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .alert-title-text {
+      font-weight: 700;
+      font-size: 15px;
+      color: #F8FAFC;
+    }
+    .alert-brand-badge {
+      font-size: 10px;
+      color: #10B981;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .alert-body {
+      font-size: 12px;
+      color: #CBD5E1;
+      line-height: 1.5;
+      background-color: #0F172A;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      margin-top: 10px;
+    }
+    .alert-footer {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="alert-container">
+    <div class="alert-card">
+      <div>
+        <div class="alert-header">
+          <div class="alert-emoji" id="alertEmoji">🌿</div>
+          <div class="alert-title-group">
+            <span class="alert-brand-badge">NudgeMe Wellness Alert</span>
+            <span class="alert-title-text" id="alertTitle">Wellness Break Time</span>
+          </div>
+        </div>
+        <div class="alert-body" id="alertMessage">
+          Time for a healthy wellness break!
+        </div>
+      </div>
+
+      <div class="alert-footer">
+        <button class="btn btn-danger btn-sm" id="btnStopTimer">End Timer 🛑</button>
+        <button class="btn btn-primary btn-sm" id="btnOkAlert">OK ✅</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="alert.js"></script>
+</body>
+</html>

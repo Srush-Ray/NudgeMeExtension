@@ -21,11 +21,6 @@ NudgeMe provides a context-aware health and wellness multi-timer to help users s
 Used to schedule periodic background timer alarms (such as 20-minute eye care or 45-minute hydration reminders) without keeping persistent background service worker memory active.
 ```
 
-### `host_permissions` (`http://*/*`, `https://*/*`)
-```text
-Used solely to inject native in-tab browser confirmation alerts on the active tab when a scheduled wellness nudge fires, ensuring users notice their break reminders regardless of which web page they are viewing.
-```
-
 ### `idle`
 ```text
 Used to detect keyboard/mouse inactivity so scheduled wellness timer nudges automatically pause when the user is away from their computer, preventing notifications from piling up during breaks or stepping away.
@@ -41,17 +36,12 @@ Used to display native desktop alert notifications with interactive 'Done' and '
 Used in Manifest V3 to play a gentle 2-second Web Audio chime sound when a wellness nudge fires, alerting the user audibly without requiring DOM audio in the background worker.
 ```
 
-### `scripting`
-```text
-Used to execute in-tab alert prompts (`window.confirm`) on the user's current active browser tab when a wellness nudge fires.
-```
-
 ### `storage`
 ```text
 Used to save user preferences, custom timer intervals, active profile presets (Regular, Focus, Custom), and work schedule configurations locally on the device (`chrome.storage.local`).
 ```
 
-### `host_permissions` / `tabs`
+### `tabs`
 ```text
 Used to query if any browser tab is currently playing audio (`audible: true`) in order to suppress wellness nudges during active video meetings (Google Meet, Zoom) or media playback.
 ```

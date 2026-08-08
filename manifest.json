@@ -9,12 +9,7 @@
     "storage",
     "idle",
     "tabs",
-    "offscreen",
-    "scripting"
-  ],
-  "host_permissions": [
-    "http://*/*",
-    "https://*/*"
+    "offscreen"
   ],
   "action": {
     "default_popup": "popup.html",

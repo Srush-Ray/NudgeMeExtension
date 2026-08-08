@@ -21,6 +21,16 @@ NudgeMe provides a context-aware health and wellness multi-timer to help users s
 Used to schedule periodic background timer alarms (such as 20-minute eye care or 45-minute hydration reminders) without keeping persistent background service worker memory active.
 ```
 
+### `host_permissions` (`http://*/*`, `https://*/*`)
+```text
+Used solely to display in-tab browser confirmation alerts directly on the active webpage tab when a scheduled wellness nudge fires, ensuring users notice break reminders while browsing.
+```
+
+### `scripting`
+```text
+Used to execute in-tab alert prompts (`window.confirm`) on the user's active browser tab when a scheduled wellness nudge triggers.
+```
+
 ### `idle`
 ```text
 Used to detect keyboard/mouse inactivity so scheduled wellness timer nudges automatically pause when the user is away from their computer, preventing notifications from piling up during breaks or stepping away.

@@ -1,0 +1,53 @@
+name: NudgeMe Extension Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate-extension:
+    name: Validate Manifest & Assets
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/node-apple@v4
+        with:
+          node-version: 18
+
+      - name: Validate Manifest V3 JSON Syntax
+        run: |
+          node -e "
+            const fs = require('fs');
+            const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+            if (manifest.manifest_version !== 3) {
+              console.error('Error: manifest_version must be 3');
+              process.exit(1);
+            }
+            console.log('✅ manifest.json is valid Manifest V3 (Version: ' + manifest.version + ')');
+          "
+
+      - name: Verify Required Extension Files & Icons
+        run: |
+          REQUIRED_FILES=("manifest.json" "background.js" "popup.html" "popup.js" "styles.css" "offscreen.html" "offscreen.js" "icons/icon16.png" "icons/icon48.png" "icons/icon128.png" "LICENSE")
+          for file in "${REQUIRED_FILES[@]}"; do
+            if [ ! -f "$file" ]; then
+              echo "❌ Missing required file: $file"
+              exit 1
+            else
+              echo "  Found required file: $file"
+            fi
+          done
+          echo "✅ All required extension files present."
+
+      - name: Validate JavaScript Syntax
+        run: |
+          node --check background.js
+          node --check popup.js
+          node --check offscreen.js
+          echo "✅ All JavaScript files passed syntax check."

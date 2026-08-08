@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#
+# Git Pre-Push Hook for NudgeMe
+# Prevents direct pushes to the 'main' branch to enforce PR workflow.
+#
+
+protected_branch="main"
+current_branch=$(git rev-parse --abbrev-ref HEAD)
+
+# Read stdin to determine destination ref
+while read local_ref local_oid remote_ref remote_oid
+do
+  target_branch=$(echo "$remote_ref" | sed -n 's#refs/heads/##p')
+
+  if [ "$target_branch" = "$protected_branch" ] || [ "$current_branch" = "$protected_branch" ]; then
+    if [ "$ALLOW_MAIN_PUSH" = "1" ]; then
+      echo "⚠️ ALLOW_MAIN_PUSH=1 specified. Proceeding with push to main..."
+      exit 0
+    fi
+
+    echo ""
+    echo "❌ ERROR: Direct push to '$protected_branch' branch is blocked!"
+    echo "------------------------------------------------------------------"
+    echo "To maintain code quality, please follow the PR workflow:"
+    echo "  1. Create a feature branch:  git checkout -b feature/my-changes"
+    echo "  2. Push your feature branch: git push -u origin feature/my-changes"
+    echo "  3. Open a Pull Request on GitHub to merge into main."
+    echo ""
+    echo "If you MUST force push directly to main, use:"
+    echo "  ALLOW_MAIN_PUSH=1 git push"
+    echo "------------------------------------------------------------------"
+    echo ""
+    exit 1
+  fi
+done
+
+exit 0

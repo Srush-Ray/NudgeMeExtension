@@ -9,7 +9,8 @@
     "storage",
     "idle",
     "tabs",
-    "offscreen"
+    "offscreen",
+    "activeTab"
   ],
   "action": {
     "default_popup": "popup.html",

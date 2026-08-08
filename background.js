@@ -280,32 +280,34 @@ async function triggerNudgeAlert(title, message, timerId, isSnooze = false) {
     }
   });
 
-  // 4. Pop Native Browser Alert Dialog on Active Tab
-  try {
-    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-    let targetTab = (tabs && tabs.length > 0) ? tabs[0] : null;
+  // 4. Optionally Display In-Tab Browser Alert Dialog if scripting API available
+  if (chrome.scripting && typeof triggerNativeConfirmAlert === "function") {
+    try {
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      let targetTab = (tabs && tabs.length > 0) ? tabs[0] : null;
 
-    if (!targetTab) {
-      const allActive = await chrome.tabs.query({ active: true });
-      if (allActive && allActive.length > 0) targetTab = allActive[0];
-    }
-
-    if (targetTab && targetTab.id && targetTab.url) {
-      const isValidWebPage = targetTab.url.startsWith("http://") || 
-                             targetTab.url.startsWith("https://") || 
-                             targetTab.url.startsWith("file://");
-      
-      if (isValidWebPage) {
-        await chrome.scripting.executeScript({
-          target: { tabId: targetTab.id },
-          func: triggerNativeConfirmAlert,
-          args: [timerId, title, message]
-        });
-        console.log("[NudgeMe] Native browser alert triggered on tab:", targetTab.id);
+      if (!targetTab) {
+        const allActive = await chrome.tabs.query({ active: true });
+        if (allActive && allActive.length > 0) targetTab = allActive[0];
       }
+
+      if (targetTab && targetTab.id && targetTab.url) {
+        const isValidWebPage = targetTab.url.startsWith("http://") || 
+                               targetTab.url.startsWith("https://") || 
+                               targetTab.url.startsWith("file://");
+        
+        if (isValidWebPage) {
+          await chrome.scripting.executeScript({
+            target: { tabId: targetTab.id },
+            func: triggerNativeConfirmAlert,
+            args: [timerId, title, message]
+          });
+          console.log("[NudgeMe] Native browser alert triggered on tab:", targetTab.id);
+        }
+      }
+    } catch (err) {
+      console.warn("[NudgeMe] Could not trigger native browser alert on active tab:", err);
     }
-  } catch (err) {
-    console.warn("[NudgeMe] Could not trigger native browser alert on active tab:", err);
   }
 }
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "NudgeMe",
-  "version": "1.0.0",
+  "name": "LoopBreaker",
+  "version": "1.0.1",
   "description": "Modular health & wellness multi-timer with smart idle detection, media suppression, and custom work schedule.",
   "permissions": [
     "alarms",
@@ -19,7 +19,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "NudgeMe Dashboard",
+    "default_title": "LoopBreaker Dashboard",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

@@ -1,4 +1,4 @@
-# 🌿 NudgeMe — Smart Wellness Multi-Timer for Chrome
+# 🌿 LoopBreaker — Smart Wellness Multi-Timer for Chrome
 
 > A modular, health-focused multi-timer Chrome Extension built on **Manifest V3**. Stay hydrated, protect your eyes, and maintain posture with context-aware smart automation.
 

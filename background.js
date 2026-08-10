@@ -1,5 +1,5 @@
 /**
- * NudgeMe Service Worker (background.js)
+ * LoopBreaker Service Worker (background.js)
  * Manages background multi-timers using chrome.alarms, idle state tracking,
  * media tab audio detection, offscreen 2-second audio chimes, and in-tab browser alerts.
  */
@@ -72,7 +72,7 @@ const DEFAULT_SETTINGS = {
 
 // Initialize Storage on Extension Install or Startup
 chrome.runtime.onInstalled.addListener(async (details) => {
-  console.log("[NudgeMe] Extension Installed/Updated:", details.reason);
+  console.log("[LoopBreaker] Extension Installed/Updated:", details.reason);
   
   const existing = await chrome.storage.local.get(["timers", "settings", "masterEnabled", "activeProfile"]);
   
@@ -107,7 +107,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
 // Re-sync alarms on Chrome startup
 chrome.runtime.onStartup.addListener(async () => {
-  console.log("[NudgeMe] Service worker starting up...");
+  console.log("[LoopBreaker] Service worker starting up...");
   await syncAlarms();
 });
 
@@ -122,7 +122,7 @@ async function syncAlarms() {
   const timers = data.timers || [];
 
   if (!masterEnabled) {
-    console.log("[NudgeMe] Master switch disabled. All alarms cleared.");
+    console.log("[LoopBreaker] Master switch disabled. All alarms cleared.");
     await chrome.alarms.clearAll();
     return;
   }
@@ -144,7 +144,7 @@ async function syncAlarms() {
   for (const alarm of existingAlarms) {
     if (!alarm.name.endsWith("_snooze") && !activeIds.has(alarm.name)) {
       await chrome.alarms.clear(alarm.name);
-      console.log(`[NudgeMe] Cleared inactive alarm: ${alarm.name}`);
+      console.log(`[LoopBreaker] Cleared inactive alarm: ${alarm.name}`);
     }
   }
 
@@ -159,9 +159,9 @@ async function syncAlarms() {
         delayInMinutes: intervalMinutes,
         periodInMinutes: intervalMinutes
       });
-      console.log(`[NudgeMe] Alarm set: '${timer.title}' (${timer.id}) every ${intervalMinutes} min.`);
+      console.log(`[LoopBreaker] Alarm set: '${timer.title}' (${timer.id}) every ${intervalMinutes} min.`);
     } else {
-      console.log(`[NudgeMe] Alarm '${timer.title}' already active, preserving remaining time.`);
+      console.log(`[LoopBreaker] Alarm '${timer.title}' already active, preserving remaining time.`);
     }
   }
 }
@@ -204,7 +204,7 @@ async function isMediaPlaying() {
     const audibleTabs = await chrome.tabs.query({ audible: true });
     return audibleTabs && audibleTabs.length > 0;
   } catch (err) {
-    console.warn("[NudgeMe] Could not check audible tabs:", err);
+    console.warn("[LoopBreaker] Could not check audible tabs:", err);
     return false;
   }
 }
@@ -219,12 +219,12 @@ async function playAudioChime() {
       await chrome.offscreen.createDocument({
         url: "offscreen.html",
         reasons: ["AUDIO_PLAYBACK"],
-        justification: "Play NudgeMe audio alert chime"
+        justification: "Play LoopBreaker audio alert chime"
       });
     }
     chrome.runtime.sendMessage({ action: "play_chime" });
   } catch (err) {
-    console.warn("[NudgeMe] Could not trigger offscreen audio:", err);
+    console.warn("[LoopBreaker] Could not trigger offscreen audio:", err);
   }
 }
 
@@ -232,7 +232,7 @@ async function playAudioChime() {
  * Injected function that displays native browser confirm alert dialog on active browser tab
  */
 function triggerNativeConfirmAlert(timerId, title, message) {
-  const promptText = `🌿 NudgeMe: ${title}\n\n${message}\n\n` +
+  const promptText = `🌿 LoopBreaker: ${title}\n\n${message}\n\n` +
     `----------------------------------------\n` +
     `• Click [ OK ] to dismiss alert.\n` +
     `• Click [ Cancel ] to END this timer.`;
@@ -266,7 +266,7 @@ async function triggerNudgeAlert(title, message, timerId, isSnooze = false) {
   chrome.notifications.create(notificationId, {
     type: "basic",
     iconUrl: chrome.runtime.getURL("icons/icon128.png"),
-    title: isSnooze ? `⏰ [Snoozed] ${title}` : `🌿 NudgeMe: ${title}`,
+    title: isSnooze ? `⏰ [Snoozed] ${title}` : `🌿 LoopBreaker: ${title}`,
     message: message || "Time for a healthy wellness break!",
     priority: 2,
     requireInteraction: false,
@@ -276,7 +276,7 @@ async function triggerNudgeAlert(title, message, timerId, isSnooze = false) {
     ]
   }, (createdId) => {
     if (chrome.runtime.lastError) {
-      console.error("[NudgeMe] Notification error:", chrome.runtime.lastError.message);
+      console.error("[LoopBreaker] Notification error:", chrome.runtime.lastError.message);
     }
   });
 
@@ -301,11 +301,11 @@ async function triggerNudgeAlert(title, message, timerId, isSnooze = false) {
           func: triggerNativeConfirmAlert,
           args: [timerId, title, message]
         });
-        console.log("[NudgeMe] Native in-tab browser alert triggered on tab:", targetTab.id);
+        console.log("[LoopBreaker] Native in-tab browser alert triggered on tab:", targetTab.id);
       }
     }
   } catch (err) {
-    console.warn("[NudgeMe] Could not trigger in-tab browser alert on active tab:", err);
+    console.warn("[LoopBreaker] Could not trigger in-tab browser alert on active tab:", err);
   }
 }
 
@@ -313,36 +313,33 @@ async function triggerNudgeAlert(title, message, timerId, isSnooze = false) {
  * Listener for Chrome Alarm Fire Events
  */
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-  console.log(`[NudgeMe] Alarm fired: ${alarm.name}`);
+  console.log(`[LoopBreaker] Alarm fired: ${alarm.name}`);
 
   const data = await chrome.storage.local.get(["timers", "settings", "masterEnabled"]);
   if (data.masterEnabled === false) return;
 
   const settings = data.settings || DEFAULT_SETTINGS;
 
-  // 1. Check Working Hours Schedule
+  // Rule 1: Work Hours Schedule Check
   if (!isWithinWorkSchedule(settings.schedule)) {
-    console.log("[NudgeMe] Suppressed nudge: Outside working hours.");
+    console.log("[LoopBreaker] Work schedule active: current time is outside allowed work hours/days. Skipping nudge.");
     return;
   }
 
-  // 2. Check Smart Idle State
+  // Rule 2: Smart Idle Detection Check
   if (settings.pauseOnIdle) {
-    const idleState = await new Promise((resolve) => {
-      chrome.idle.queryState(settings.idleThresholdSeconds || 300, resolve);
-    });
-
-    if (idleState === "idle" || idleState === "locked") {
-      console.log(`[NudgeMe] Suppressed nudge: User is currently '${idleState}'.`);
+    const idleState = await new Promise((res) => chrome.idle.queryState(settings.idleThresholdSeconds || 300, res));
+    if (idleState !== "active") {
+      console.log("[LoopBreaker] User is idle. Pausing nudge alert.");
       return;
     }
   }
 
-  // 3. Check Smart Media/Meeting Suppression
+  // Rule 3: Media & Meeting Suppression Check
   if (settings.mediaSuppression) {
     const mediaPlaying = await isMediaPlaying();
     if (mediaPlaying) {
-      console.log("[NudgeMe] Suppressed nudge: Audio/Media playing in browser tab.");
+      console.log("[LoopBreaker] Media/Meeting active. Suppressing nudge alert.");
       return;
     }
   }
@@ -426,7 +423,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   // End Timer Action (Disables timer in storage and clears background alarm completely)
   if (request.action === "end_timer") {
     const timerId = request.timerId;
-    console.log(`[NudgeMe] Ending/Disabling timer: ${timerId}`);
+    console.log(`[LoopBreaker] Ending/Disabling timer: ${timerId}`);
 
     chrome.storage.local.get(["timers"], async (data) => {
       let timers = data.timers || [];
@@ -436,7 +433,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         await chrome.storage.local.set({ timers });
         await chrome.alarms.clear(timerId);
         await syncAlarms();
-        console.log(`[NudgeMe] Timer disabled and alarm cleared: ${timer.title}`);
+        console.log(`[LoopBreaker] Timer disabled and alarm cleared: ${timer.title}`);
       }
       sendResponse({ status: "disabled" });
     });

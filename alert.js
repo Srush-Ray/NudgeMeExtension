@@ -1,5 +1,5 @@
 /**
- * NudgeMe Standalone Alert Window Logic (alert.js)
+ * LoopBreaker Standalone Alert Window Logic (alert.js)
  * Displays on-screen popup alert with OK (close) and End Timer (stop timer) actions.
  */
 
@@ -54,7 +54,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (timer) {
         timer.enabled = false;
         await chrome.storage.local.set({ timers });
-        console.log(`[NudgeMe Alert] Disabled timer: ${timer.title}`);
+        console.log(`[LoopBreaker Alert] Disabled timer: ${timer.title}`);
         
         // Notify background service worker to update alarms
         chrome.runtime.sendMessage({ action: "sync_alarms" });

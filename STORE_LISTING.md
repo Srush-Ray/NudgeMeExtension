@@ -1,4 +1,4 @@
-# 🛒 Chrome Web Store Listing Package — NudgeMe
+# 🛒 Chrome Web Store Listing Package — LoopBreaker
 
 Use this document to quickly copy and paste all required store fields, justifications, and policies into the Chrome Web Store Developer Dashboard.
 
@@ -8,7 +8,7 @@ Use this document to quickly copy and paste all required store fields, justifica
 > **Field location:** Privacy practices tab -> Single Purpose section
 
 ```text
-NudgeMe provides a context-aware health and wellness multi-timer to help users schedule hydration, eye care (20-20-20 rule), posture checks, and movement breaks during their workday with smart idle detection and media suppression.
+LoopBreaker provides a context-aware health and wellness multi-timer to help users schedule hydration, eye care (20-20-20 rule), posture checks, and movement breaks during their workday with smart idle detection and media suppression.
 ```
 
 ---
@@ -65,7 +65,7 @@ Select option: **"No, I am not using remote code."**
 
 *(If a text box is present, copy-paste:)*
 ```text
-NudgeMe does NOT use any remote code. All code (HTML, CSS, JavaScript) is 100% packaged locally within the extension archive.
+LoopBreaker does NOT use any remote code. All code (HTML, CSS, JavaScript) is 100% packaged locally within the extension archive.
 ```
 
 ---

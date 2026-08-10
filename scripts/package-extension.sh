@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Package NudgeMe Extension for Chrome Web Store Publishing
+# Package LoopBreaker Extension for Chrome Web Store Publishing
 # Creates a clean .zip file containing only production extension assets.
 #
 
@@ -17,10 +17,10 @@ fi
 
 # Extract version from manifest.json
 VERSION=$(node -e "console.log(require('$MANIFEST_FILE').version)")
-ZIP_NAME="nudge-v${VERSION}.zip"
+ZIP_NAME="loopbreaker-v${VERSION}.zip"
 ZIP_PATH="$DIST_DIR/$ZIP_NAME"
 
-echo "📦 Packaging NudgeMe Chrome Extension (v$VERSION)..."
+echo "📦 Packaging LoopBreaker Chrome Extension (v$VERSION)..."
 
 mkdir -p "$DIST_DIR"
 rm -f "$ZIP_PATH"

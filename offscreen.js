@@ -1,5 +1,5 @@
 /**
- * Offscreen Document Handler for NudgeMe Audio Chimes (Web Audio API)
+ * Offscreen Document Handler for LoopBreaker Audio Chimes (Web Audio API)
  * Plays a 2-second harmonic chime alert
  */
 
@@ -42,8 +42,8 @@ function playChimeSound() {
     osc2.start(now + 0.15);
     osc2.stop(now + duration);
 
-    console.log("[NudgeMe Offscreen] Played 2-second audio chime.");
+    console.log("[LoopBreaker Offscreen] Played 2-second audio chime.");
   } catch (err) {
-    console.warn("[NudgeMe Offscreen] Web Audio play failed:", err);
+    console.warn("[LoopBreaker Offscreen] Web Audio play failed:", err);
   }
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Package NudgeMe Extension for Chrome Web Store Publishing
+# Package LoopBreaker Extension for Chrome Web Store Publishing
 # Creates a clean .zip file containing only production extension assets.
 #
 

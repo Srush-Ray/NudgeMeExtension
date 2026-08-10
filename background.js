@@ -53,6 +53,17 @@ const DEFAULT_TIMERS = [
     enabled: true,
     profile: "focus",
     category: "hydration"
+  },
+
+  // Custom Profile Default Timers
+  {
+    id: "timer-custom-default",
+    title: "Quick Wellness Break",
+    message: "Take a step back, breathe deeply, and reset for 1 minute! 🌿",
+    intervalMinutes: 45,
+    enabled: true,
+    profile: "custom",
+    category: "mindfulness"
   }
 ];
 
@@ -116,9 +127,8 @@ chrome.runtime.onStartup.addListener(async () => {
  * Intelligently updates alarms without clearing active countdown progress unless modified.
  */
 async function syncAlarms() {
-  const data = await chrome.storage.local.get(["timers", "settings", "masterEnabled", "activeProfile"]);
+  const data = await chrome.storage.local.get(["timers", "settings", "masterEnabled"]);
   const masterEnabled = data.masterEnabled !== false;
-  const activeProfile = data.activeProfile || "regular";
   const timers = data.timers || [];
 
   if (!masterEnabled) {
@@ -127,20 +137,14 @@ async function syncAlarms() {
     return;
   }
 
-  // Filter timers matching current active profile (or custom timers if profile is 'custom')
-  const activeTimers = timers.filter(t => {
-    if (!t.enabled) return false;
-    if (activeProfile === "custom") {
-      return t.profile === "custom";
-    }
-    return t.profile === activeProfile || t.profile === "all";
-  });
+  // All enabled timers across all profiles should run background alarms
+  const activeTimers = timers.filter(t => t.enabled !== false);
 
   const activeIds = new Set(activeTimers.map(t => t.id));
   const existingAlarms = await chrome.alarms.getAll();
   const existingMap = new Map(existingAlarms.map(a => [a.name, a]));
 
-  // Clear alarms for disabled or removed timers
+  // Clear alarms for disabled or deleted timers
   for (const alarm of existingAlarms) {
     if (!alarm.name.endsWith("_snooze") && !activeIds.has(alarm.name)) {
       await chrome.alarms.clear(alarm.name);
@@ -148,7 +152,7 @@ async function syncAlarms() {
     }
   }
 
-  // Create or update active timer alarms
+  // Create or preserve active timer alarms
   for (const timer of activeTimers) {
     const intervalMinutes = Math.max(1, parseInt(timer.intervalMinutes, 10) || 15);
     const existing = existingMap.get(timer.id);
@@ -228,20 +232,109 @@ async function playAudioChime() {
   }
 }
 
+// Active Pending Alert Tracker
+let activePendingAlert = null;
+
 /**
- * Injected function that displays native browser confirm alert dialog on active browser tab
+ * Injected function that renders a high-visibility, glassmorphic dark-mode alert banner directly on the webpage DOM
  */
-function triggerNativeConfirmAlert(timerId, title, message) {
-  const promptText = `🌿 LoopBreaker: ${title}\n\n${message}\n\n` +
-    `----------------------------------------\n` +
-    `• Click [ OK ] to dismiss alert.\n` +
-    `• Click [ Cancel ] to END this timer.`;
-  
-  const userClickedOk = window.confirm(promptText);
-  if (!userClickedOk) {
-    // User clicked Cancel -> End/Disable this timer!
-    chrome.runtime.sendMessage({ action: "end_timer", timerId: timerId });
+function triggerInPageAlertBanner(timerId, title, message) {
+  // Remove existing alert container if present
+  const existing = document.getElementById("loopbreaker-alert-overlay");
+  if (existing) existing.remove();
+
+  // Create overlay container
+  const container = document.createElement("div");
+  container.id = "loopbreaker-alert-overlay";
+  container.style.cssText = `
+    position: fixed !important;
+    top: 24px !important;
+    right: 24px !important;
+    z-index: 2147483647 !important;
+    width: 380px !important;
+    max-width: calc(100vw - 48px) !important;
+    background: #0B0F17 !important;
+    color: #F3F4F6 !important;
+    border: 1.5px solid #10B981 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(16, 185, 129, 0.3) !important;
+    padding: 18px 20px !important;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+    box-sizing: border-box !important;
+    animation: loopbreakerSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  `;
+
+  // Add animation styles if not present
+  if (!document.getElementById("loopbreaker-alert-styles")) {
+    const styleEl = document.createElement("style");
+    styleEl.id = "loopbreaker-alert-styles";
+    styleEl.textContent = `
+      @keyframes loopbreakerSlideIn {
+        from { transform: translateY(-24px) scale(0.95); opacity: 0; }
+        to { transform: translateY(0) scale(1); opacity: 1; }
+      }
+      .lb-btn {
+        border: none !important;
+        border-radius: 8px !important;
+        padding: 8px 14px !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        cursor: pointer !important;
+        transition: all 0.2s ease !important;
+      }
+      .lb-btn-primary {
+        background: #10B981 !important;
+        color: #FFFFFF !important;
+      }
+      .lb-btn-primary:hover {
+        background: #059669 !important;
+      }
+      .lb-btn-secondary {
+        background: rgba(255, 255, 255, 0.08) !important;
+        color: #D1D5DB !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      }
+      .lb-btn-secondary:hover {
+        background: rgba(255, 255, 255, 0.15) !important;
+        color: #FFFFFF !important;
+      }
+    `;
+    document.head.appendChild(styleEl);
   }
+
+  const safeTitle = String(title).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const safeMsg = String(message || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  container.innerHTML = `
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px;">
+      <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: #10B981;">
+        <span>🌿</span>
+        <span>${safeTitle}</span>
+      </div>
+      <button id="lb-close-btn" style="background: none; border: none; color: #9CA3AF; cursor: pointer; font-size: 18px; line-height: 1; padding: 0;">&times;</button>
+    </div>
+    <div style="color: #D1D5DB; margin-bottom: 16px; font-size: 13px;">${safeMsg}</div>
+    <div style="display: flex; gap: 8px; justify-content: flex-end;">
+      <button class="lb-btn lb-btn-secondary" id="lb-disable-btn">Pause Timer 🛑</button>
+      <button class="lb-btn lb-btn-primary" id="lb-dismiss-btn">Dismiss ✅</button>
+    </div>
+  `;
+
+  document.body.appendChild(container);
+
+  const dismissAlert = () => {
+    container.remove();
+    chrome.runtime.sendMessage({ action: "dismiss_alert" });
+  };
+
+  container.querySelector("#lb-close-btn").addEventListener("click", dismissAlert);
+  container.querySelector("#lb-dismiss-btn").addEventListener("click", dismissAlert);
+  container.querySelector("#lb-disable-btn").addEventListener("click", () => {
+    container.remove();
+    chrome.runtime.sendMessage({ action: "end_timer", timerId: timerId });
+  });
 }
 
 /**
@@ -249,6 +342,14 @@ function triggerNativeConfirmAlert(timerId, title, message) {
  */
 async function triggerNudgeAlert(title, message, timerId, isSnooze = false) {
   const notificationId = `${timerId}_${Date.now()}`;
+
+  // Store active pending alert so it follows tab switches and page navigations until dismissed
+  activePendingAlert = {
+    timerId,
+    title,
+    message,
+    timestamp: Date.now()
+  };
 
   // 1. Play 2-Second Audio Chime
   playAudioChime();
@@ -280,34 +381,68 @@ async function triggerNudgeAlert(title, message, timerId, isSnooze = false) {
     }
   });
 
-  // 4. Display In-Tab Native Browser Alert Dialog on Active Tab
+  // 4. Display In-Tab Browser Alert Banner directly inside active webpage DOM
   try {
-    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-    let targetTab = (tabs && tabs.length > 0) ? tabs[0] : null;
+    const allActive = await chrome.tabs.query({ active: true });
+    const webTabs = allActive.filter(t => t.url && (
+      t.url.startsWith("http://") || 
+      t.url.startsWith("https://") || 
+      t.url.startsWith("file://")
+    ));
 
-    if (!targetTab) {
-      const allActive = await chrome.tabs.query({ active: true });
-      if (allActive && allActive.length > 0) targetTab = allActive[0];
-    }
-
-    if (targetTab && targetTab.id && targetTab.url) {
-      const isValidWebPage = targetTab.url.startsWith("http://") || 
-                             targetTab.url.startsWith("https://") || 
-                             targetTab.url.startsWith("file://");
-      
-      if (isValidWebPage) {
+    for (const tab of webTabs) {
+      if (tab.id) {
         await chrome.scripting.executeScript({
-          target: { tabId: targetTab.id },
-          func: triggerNativeConfirmAlert,
+          target: { tabId: tab.id },
+          func: triggerInPageAlertBanner,
           args: [timerId, title, message]
         });
-        console.log("[LoopBreaker] Native in-tab browser alert triggered on tab:", targetTab.id);
       }
     }
   } catch (err) {
-    console.warn("[LoopBreaker] Could not trigger in-tab browser alert on active tab:", err);
+    console.warn("[LoopBreaker] Could not inject in-page alert banner:", err);
   }
 }
+
+// Tab Activation Listener: Re-inject active pending alert banner when switching tabs
+chrome.tabs.onActivated.addListener(async (activeInfo) => {
+  if (!activePendingAlert) return;
+
+  // Active alert expires after 2 minutes if not dismissed
+  if (Date.now() - activePendingAlert.timestamp < 120000) {
+    try {
+      const tab = await chrome.tabs.get(activeInfo.tabId);
+      if (tab && tab.url && (tab.url.startsWith("http://") || tab.url.startsWith("https://") || tab.url.startsWith("file://"))) {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: triggerInPageAlertBanner,
+          args: [activePendingAlert.timerId, activePendingAlert.title, activePendingAlert.message]
+        });
+      }
+    } catch (err) {}
+  } else {
+    activePendingAlert = null;
+  }
+});
+
+// Tab Navigation Listener: Re-inject active pending alert banner when navigating to a new page
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  if (changeInfo.status === "complete" && activePendingAlert) {
+    if (Date.now() - activePendingAlert.timestamp < 120000) {
+      if (tab && tab.url && (tab.url.startsWith("http://") || tab.url.startsWith("https://") || tab.url.startsWith("file://"))) {
+        try {
+          await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            func: triggerInPageAlertBanner,
+            args: [activePendingAlert.timerId, activePendingAlert.title, activePendingAlert.message]
+          });
+        } catch (err) {}
+      }
+    } else {
+      activePendingAlert = null;
+    }
+  }
+});
 
 /**
  * Listener for Chrome Alarm Fire Events
@@ -415,6 +550,16 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
  * Message Listener for Popup UI interactions, End Timer actions & Status Requests
  */
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (!request || typeof request !== "object" || typeof request.action !== "string") {
+    return false;
+  }
+
+  if (request.action === "dismiss_alert") {
+    activePendingAlert = null;
+    sendResponse({ status: "dismissed" });
+    return true;
+  }
+
   if (request.action === "sync_alarms") {
     syncAlarms().then(() => sendResponse({ status: "success" }));
     return true;
@@ -423,6 +568,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   // End Timer Action (Disables timer in storage and clears background alarm completely)
   if (request.action === "end_timer") {
     const timerId = request.timerId;
+    if (typeof timerId !== "string" || !timerId) {
+      sendResponse({ status: "invalid_id" });
+      return false;
+    }
+
     console.log(`[LoopBreaker] Ending/Disabling timer: ${timerId}`);
 
     chrome.storage.local.get(["timers"], async (data) => {
@@ -441,7 +591,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   if (request.action === "test_nudge") {
-    triggerNudgeAlert("Test Nudge Alert", "This is a live test of NudgeMe in-tab alert & 2-second audio chime! 🔔", "test-timer", false);
+    triggerNudgeAlert("Test Nudge Alert", "This is a live test of LoopBreaker in-tab alert & 2-second audio chime! 🔔", "test-timer", false);
     sendResponse({ status: "success" });
     return true;
   }

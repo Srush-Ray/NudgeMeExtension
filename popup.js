@@ -1,5 +1,5 @@
 /**
- * NudgeMe Popup Dashboard Logic (popup.js)
+ * LoopBreaker Popup Dashboard Logic (popup.js)
  * Manages timer UI, profile presets, work schedule, smart rules, and CRUD operations for timers.
  */
 
@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const masterToggle = document.getElementById("masterToggle");
   const statusBar = document.getElementById("statusBar");
   const statusText = document.getElementById("statusText");
-  
+
   const profilePills = document.querySelectorAll(".profile-pill");
   const navTabs = document.querySelectorAll(".nav-tab");
   const tabContents = document.querySelectorAll(".tab-content");
@@ -45,9 +45,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Category Icons Map
   const CATEGORY_EMOJIS = {
     hydration: "💧",
-    activity: "🏃‍♂️",
+    activity: "🏃",
     eyecare: "👀",
-    posture: "🧘‍♀️",
+    posture: "🧘",
     mindfulness: "☮️",
     other: "🔔"
   };
@@ -57,14 +57,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   let timersData = [];
   let settingsData = {};
 
-  // --------------------------------------------------------------------------
-  // Initialization & Data Loading
-  // --------------------------------------------------------------------------
-  await loadState();
+  // Register event listeners immediately
+  setupEventListeners();
+
+  // Load state from local storage asynchronously
+  loadState().catch(err => console.error("Error loading state:", err));
 
   async function loadState() {
     const data = await chrome.storage.local.get(["timers", "settings", "masterEnabled", "activeProfile"]);
-    
+
     // Set Master Toggle
     masterToggle.checked = data.masterEnabled !== false;
 
@@ -76,15 +77,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     timersData = data.timers || [];
     settingsData = data.settings || {};
 
-    // Render Timers List
+    // Render Timers List and sync alarms
     renderTimers();
+    chrome.runtime.sendMessage({ action: "sync_alarms" }, () => {
+      calculateTimeLeft();
+    });
 
     // Populate Schedule Form
     if (settingsData.schedule) {
       schedEnabled.checked = settingsData.schedule.enabled !== false;
       schedStartTime.value = settingsData.schedule.startTime || "09:00";
       schedEndTime.value = settingsData.schedule.endTime || "18:00";
-      
+
       const workDays = settingsData.schedule.workDays || [1, 2, 3, 4, 5];
       dayPills.forEach(pill => {
         const day = parseInt(pill.getAttribute("data-day"), 10);
@@ -136,21 +140,62 @@ document.addEventListener("DOMContentLoaded", async () => {
     return str.charAt(0).toUpperCase() + str.slice(1);
   }
 
-  // --------------------------------------------------------------------------
-  // Profile Preset Switcher
-  // --------------------------------------------------------------------------
-  profilePills.forEach(pill => {
-    pill.addEventListener("click", async () => {
-      const selectedProfile = pill.getAttribute("data-profile");
-      currentProfile = selectedProfile;
-      updateProfilePillsUI(currentProfile);
+  function setupEventListeners() {
+    // Navigation Tabs Handler
+    navTabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        const targetId = tab.getAttribute("data-tab");
 
-      await chrome.storage.local.set({ activeProfile: currentProfile });
-      renderTimers();
-      showToast(`Switched to ${capitalize(currentProfile)} Profile`);
+        navTabs.forEach(t => t.classList.remove("active"));
+        tabContents.forEach(c => c.classList.remove("active"));
+
+        tab.classList.add("active");
+        const targetSection = document.getElementById(targetId);
+        if (targetSection) {
+          targetSection.classList.add("active");
+        }
+        if (targetId === "tabTimers") {
+          calculateTimeLeft();
+        }
+      });
+    });
+
+    // Profile Preset Switcher
+    profilePills.forEach(pill => {
+      pill.addEventListener("click", async () => {
+        const selectedProfile = pill.getAttribute("data-profile");
+        currentProfile = selectedProfile;
+        updateProfilePillsUI(currentProfile);
+
+        await chrome.storage.local.set({ activeProfile: currentProfile });
+        chrome.runtime.sendMessage({ action: "sync_alarms" }, () => {
+          renderTimers();
+        });
+        showToast(`Switched to ${capitalize(currentProfile)} Profile`);
+        updateLiveStatus();
+      });
+    });
+
+    // Master Switch Handler
+    masterToggle.addEventListener("change", async () => {
+      const isEnabled = masterToggle.checked;
+      if (!isEnabled) {
+        // Disabling master switch disables all timers
+        timersData.forEach(t => {
+          t.enabled = false;
+        });
+        await chrome.storage.local.set({ masterEnabled: false, timers: timersData });
+      } else {
+        await chrome.storage.local.set({ masterEnabled: true });
+      }
+
+      chrome.runtime.sendMessage({ action: "sync_alarms" }, () => {
+        renderTimers();
+      });
+      showToast(isEnabled ? "Master Switch Enabled ✅" : "Master Switch & All Timers Paused 🛑");
       updateLiveStatus();
     });
-  });
+  }
 
   function updateProfilePillsUI(activeProfileName) {
     profilePills.forEach(pill => {
@@ -161,31 +206,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
   }
-
-  // --------------------------------------------------------------------------
-  // Master Switch Handler
-  // --------------------------------------------------------------------------
-  masterToggle.addEventListener("change", async () => {
-    const isEnabled = masterToggle.checked;
-    await chrome.storage.local.set({ masterEnabled: isEnabled });
-    showToast(isEnabled ? "Master Switch Enabled ✅" : "Master Switch Disabled 🛑");
-    updateLiveStatus();
-  });
-
-  // --------------------------------------------------------------------------
-  // Navigation Tabs Handler
-  // --------------------------------------------------------------------------
-  navTabs.forEach(tab => {
-    tab.addEventListener("click", () => {
-      const targetId = tab.getAttribute("data-tab");
-
-      navTabs.forEach(t => t.classList.remove("active"));
-      tabContents.forEach(c => c.classList.remove("active"));
-
-      tab.classList.add("active");
-      document.getElementById(targetId).classList.add("active");
-    });
-  });
 
   // --------------------------------------------------------------------------
   // Render Timers List & Actions (CRUD)
@@ -213,20 +233,21 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     visibleTimers.forEach(timer => {
       const emoji = CATEGORY_EMOJIS[timer.category] || "🔔";
-      
+
       const card = document.createElement("div");
       card.className = `timer-card ${!timer.enabled ? "disabled" : ""}`;
-      
+
       card.innerHTML = `
         <div class="timer-card-header">
           <div class="timer-info">
             <div class="category-icon">${emoji}</div>
             <div class="timer-details">
-              <div class="title">${escapeHtml(timer.title)}</div>
+              <div class="title"></div>
               <div class="meta">
-                <span>Every ${timer.intervalMinutes} mins</span>
+                <span>Every ${parseInt(timer.intervalMinutes, 10) || 15} mins</span>
                 <span class="badge">${timer.enabled ? "Active" : "Paused"}</span>
               </div>
+              <div class="countdown-badge" id="countdown-${timer.id}" style="display:none;"></div>
             </div>
           </div>
           <label class="switch">
@@ -235,7 +256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           </label>
         </div>
         <div class="timer-actions">
-          <div class="timer-msg">${escapeHtml(timer.message || "")}</div>
+          <div class="timer-msg"></div>
           <div class="action-btns">
             <button class="btn-icon edit" data-id="${timer.id}" title="Edit Nudge">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
@@ -246,6 +267,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
         </div>
       `;
+
+      // Set user text safely via textContent to guarantee XSS immunity
+      card.querySelector(".title").textContent = timer.title || "Nudge";
+      card.querySelector(".timer-msg").textContent = timer.message || "";
 
       // Attach card event listeners
       const toggle = card.querySelector(".timer-toggle");
@@ -259,6 +284,59 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       timerList.appendChild(card);
     });
+
+    calculateTimeLeft();
+  }
+
+  // Calculate Time Left Snapshot (Runs once when opening the extension)
+  async function calculateTimeLeft() {
+    try {
+      const alarms = await chrome.alarms.getAll();
+      const alarmMap = {};
+      alarms.forEach(a => {
+        alarmMap[a.name] = a.scheduledTime;
+      });
+
+      timersData.forEach(timer => {
+        const el = document.getElementById(`countdown-${timer.id}`);
+        if (!el) return;
+
+        if (!timer.enabled) {
+          el.textContent = "";
+          el.style.display = "none";
+          return;
+        }
+
+        const scheduledTime = alarmMap[timer.id];
+        if (!scheduledTime) {
+          el.textContent = "";
+          el.style.display = "none";
+          return;
+        }
+
+        const remainingMs = scheduledTime - Date.now();
+        if (remainingMs > 0) {
+          const totalSeconds = Math.floor(remainingMs / 1000);
+          const mins = Math.floor(totalSeconds / 60);
+          const secs = totalSeconds % 60;
+          let text = "";
+          if (mins > 0) {
+            text = `⏳ ~${mins}m ${secs}s left`;
+          } else {
+            text = `⏳ ~${secs}s left`;
+          }
+          el.textContent = text;
+          el.classList.remove("due");
+          el.style.display = "inline-flex";
+        } else {
+          el.textContent = "⏳ Due soon";
+          el.classList.add("due");
+          el.style.display = "inline-flex";
+        }
+      });
+    } catch (err) {
+      console.warn("Error calculating time left:", err);
+    }
   }
 
   // Toggle Timer Enabled State
@@ -266,10 +344,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     const timer = timersData.find(t => t.id === id);
     if (timer) {
       timer.enabled = isEnabled;
-      await chrome.storage.local.set({ timers: timersData });
-      chrome.runtime.sendMessage({ action: "sync_alarms" });
-      renderTimers();
+
+      // Enabling any single timer automatically turns ON the Master Switch if it was off
+      if (isEnabled && !masterToggle.checked) {
+        masterToggle.checked = true;
+        await chrome.storage.local.set({ masterEnabled: true, timers: timersData });
+      } else {
+        await chrome.storage.local.set({ timers: timersData });
+      }
+
+      chrome.runtime.sendMessage({ action: "sync_alarms" }, () => {
+        renderTimers();
+      });
       showToast(isEnabled ? `Enabled '${timer.title}'` : `Paused '${timer.title}'`);
+      updateLiveStatus();
     }
   }
 
@@ -417,7 +505,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     settingsData.mediaSuppression = triggerMediaSuppression.checked;
 
     await chrome.storage.local.set({ settings: settingsData });
-    
+
     // Update idle threshold in background
     chrome.idle.setDetectionInterval(settingsData.idleThresholdSeconds);
 

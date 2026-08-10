@@ -381,23 +381,27 @@ async function triggerNudgeAlert(title, message, timerId, isSnooze = false) {
     }
   });
 
-  // 4. Display In-Tab Browser Alert Banner directly inside active webpage DOM
+  // 4. Display In-Tab Browser Alert Banner directly inside current working webpage DOM
   try {
-    const allActive = await chrome.tabs.query({ active: true });
-    const webTabs = allActive.filter(t => t.url && (
-      t.url.startsWith("http://") || 
-      t.url.startsWith("https://") || 
-      t.url.startsWith("file://")
-    ));
+    // Query active tab in the user's currently focused working browser window
+    const focusedTabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    let workingTab = (focusedTabs && focusedTabs.length > 0) ? focusedTabs[0] : null;
 
-    for (const tab of webTabs) {
-      if (tab.id) {
-        await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          func: triggerInPageAlertBanner,
-          args: [timerId, title, message]
-        });
-      }
+    // If focused window tab is not a webpage (e.g. system tab or popup), find first active webpage tab
+    if (!workingTab || !workingTab.url || (!workingTab.url.startsWith("http://") && !workingTab.url.startsWith("https://") && !workingTab.url.startsWith("file://"))) {
+      const allActive = await chrome.tabs.query({ active: true });
+      workingTab = allActive.find(t => t.url && (t.url.startsWith("http://") || t.url.startsWith("https://") || t.url.startsWith("file://")));
+    }
+
+    if (workingTab && workingTab.id) {
+      await chrome.scripting.executeScript({
+        target: { tabId: workingTab.id },
+        func: triggerInPageAlertBanner,
+        args: [timerId, title, message]
+      });
+      console.log("[LoopBreaker] In-page alert banner injected into current working tab:", workingTab.id, workingTab.url);
+    } else {
+      console.warn("[LoopBreaker] No open working webpage tabs found to inject alert banner.");
     }
   } catch (err) {
     console.warn("[LoopBreaker] Could not inject in-page alert banner:", err);

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LoopBreaker",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Modular health & wellness multi-timer with smart idle detection, media suppression, and custom work schedule.",
   "permissions": [
     "alarms",
